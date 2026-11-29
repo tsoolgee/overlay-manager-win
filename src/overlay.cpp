@@ -214,88 +214,8 @@ static Bitmap* DecodeWithWic(const std::wstring& path) {
     return out;
 }
 
-static std::unique_ptr<Bitmap> InMemoryCopy(Bitmap& src);
-
-namespace {
-// width: the size a layer gets when the sticker is picked (height follows the
-// picture's proportions). more: offered under "more stickers", in a picker of
-// its own, rather than as a tile of its own next to the file button.
-// offX/offY: its usual place, from the bottom-left corner, in percent.
-struct StickerDef { const wchar_t* name; int id; int width; bool more; double offX, offY; };
-const StickerDef kStickers[] = {
-    {L"out-net", IDR_STICKER_OUTNET, 170, false, 0.0, 5.0},
-    {L"wifree", IDR_STICKER_WIFREE, 200, false, 0.0, 5.0},
-    {L"netiv", IDR_STICKER_NETIV, 200, true, 1.0, 6.5},
-    {L"videoff-logo", IDR_STICKER_VIDEOFF_LOGO, 220, true, 0.0, 5.0},
-    {L"videoff", IDR_STICKER_VIDEOFF, 270, true, 0.0, 5.0},
-    {L"הסינון הסופי", IDR_STICKER_HASINUN, 200, true, 0.0, 5.0},
-};
-const wchar_t kStickerPrefix[] = L"sticker:";
-}  // namespace
-
-std::vector<std::wstring> StickerNames(StickerGroup group) {
-    std::vector<std::wstring> out;
-    for (const auto& s : kStickers)
-        if (group == StickerGroup::All || s.more == (group == StickerGroup::More))
-            out.push_back(s.name);
-    return out;
-}
-
-bool IsStickerPath(const std::wstring& image) { return image.rfind(kStickerPrefix, 0) == 0; }
-
-std::wstring StickerPath(const std::wstring& name) { return kStickerPrefix + name; }
-
-bool StickerDefaultPlace(const std::wstring& image, double& offX, double& offY) {
-    if (!IsStickerPath(image)) return false;
-    const std::wstring name = image.substr(wcslen(kStickerPrefix));
-    for (const auto& s : kStickers)
-        if (name == s.name) {
-            offX = s.offX;
-            offY = s.offY;
-            return true;
-        }
-    return false;
-}
-
-int StickerDefaultWidth(const std::wstring& image) {
-    if (!IsStickerPath(image)) return 0;
-    const std::wstring name = image.substr(wcslen(kStickerPrefix));
-    for (const auto& s : kStickers)
-        if (name == s.name) return s.width;
-    return 0;
-}
-
-// A built-in sticker, decoded from the PNG embedded in the executable. GDI+
-// reads a stream-backed Bitmap lazily, so the stream must outlive it — unless
-// the pixels are copied out, which `copy` does for anything that keeps it.
-static std::unique_ptr<Bitmap> OpenSticker(const std::wstring& name, bool copy) {
-    int id = 0;
-    for (const auto& s : kStickers)
-        if (name == s.name) id = s.id;
-    if (!id) return nullptr;
-    HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(id), RT_RCDATA);
-    HGLOBAL mem = res ? LoadResource(nullptr, res) : nullptr;
-    const void* bytes = mem ? LockResource(mem) : nullptr;
-    const DWORD size = res ? SizeofResource(nullptr, res) : 0;
-    if (!bytes || !size) return nullptr;
-    IStream* stream = SHCreateMemStream(static_cast<const BYTE*>(bytes), size);
-    if (!stream) return nullptr;
-    std::unique_ptr<Bitmap> bmp(Bitmap::FromStream(stream));
-    std::unique_ptr<Bitmap> out;
-    if (bmp && bmp->GetLastStatus() == Ok) {
-        if (copy)
-            out = InMemoryCopy(*bmp);
-        else  // only the size is wanted, and it is read before the stream goes
-            out = std::make_unique<Bitmap>((INT)bmp->GetWidth(), (INT)bmp->GetHeight(), PixelFormat32bppARGB);
-    }
-    bmp.reset();
-    stream->Release();
-    return out;
-}
-
-static std::unique_ptr<Bitmap> OpenImageFile(const std::wstring& path, bool forDrawing = true) {
+static std::unique_ptr<Bitmap> OpenImageFile(const std::wstring& path) {
     if (path.empty()) return nullptr;
-    if (IsStickerPath(path)) return OpenSticker(path.substr(wcslen(kStickerPrefix)), forDrawing);
     if (IsTimerImage(path)) return timerface::Preview();
     std::unique_ptr<Bitmap> bmp(Bitmap::FromFile(path.c_str(), FALSE));
     if (bmp && bmp->GetLastStatus() == Ok) return bmp;
@@ -438,7 +358,7 @@ static std::unique_ptr<Bitmap> OpenLayerImage(const std::wstring& path, int bgTo
 
 bool ImagePixelSize(const std::wstring& path, int& outW, int& outH) {
     if (path.empty()) return false;
-    auto bmp = OpenImageFile(path, false);
+    auto bmp = OpenImageFile(path);
     if (!bmp) return false;
     outW = (int)bmp->GetWidth();
     outH = (int)bmp->GetHeight();

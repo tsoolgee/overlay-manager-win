@@ -45,7 +45,7 @@ void ClearSessionExited();
 bool SessionExited(DWORD session);
 
 // A picture the other users can read: copied into ImagesDir() (once; the same
-// file again maps to the same copy). Stickers, the timer and paths already in
+// file again maps to the same copy). The timer and paths already in
 // there are returned as they are, and so is the original if the copy fails.
 std::wstring ShareImage(const std::wstring& path);
 

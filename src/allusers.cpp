@@ -227,7 +227,7 @@ bool SessionExited(DWORD session) {
 }
 
 std::wstring ShareImage(const std::wstring& path) {
-    if (path.empty() || IsStickerPath(path) || IsTimerImage(path)) return path;
+    if (path.empty() || IsTimerImage(path)) return path;
     const std::wstring dir = ImagesDir();
     if (_wcsnicmp(path.c_str(), (dir + L"\\").c_str(), dir.size() + 1) == 0) return path;
     if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return path;

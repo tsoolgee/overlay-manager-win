@@ -129,6 +129,9 @@ bool LoadConfig(Settings& settings, std::vector<Layer>& layers) {
         Layer l;
         l.name         = GetStr(s, L"Name", L"שכבה", path);
         l.image        = GetStr(s, L"Image", L"", path);
+        // 3.3.0 had built-in "sticker:<name>" pictures, now gone: such a layer
+        // is left without a picture, to choose a file for it.
+        if (l.image.rfind(L"sticker:", 0) == 0) l.image.clear();
         l.enabled      = GetInt(s, L"Enabled", 1, path) != 0;
         l.width        = GetInt(s, L"Width", 200, path);
         l.height       = GetInt(s, L"Height", 200, path);

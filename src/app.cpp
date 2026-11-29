@@ -725,12 +725,6 @@ void App::SendInit() {
     m["t"] = "init";
     m["settings"] = SettingsJson();
 
-    js::Array stickers, more;
-    for (const auto& name : StickerNames(StickerGroup::Main)) stickers.push_back(js::Value(ToUtf8(name)));
-    for (const auto& name : StickerNames(StickerGroup::More)) more.push_back(js::Value(ToUtf8(name)));
-    m["stickers"] = js::Value(std::move(stickers));
-    m["moreStickers"] = js::Value(std::move(more));
-
     js::Array mons;
     for (const auto& mon : Monitors()) {
         js::Object o;
@@ -898,15 +892,6 @@ void App::OnUiMessage(const std::string& json) {
         return;
     }
 
-    if (cmd == "sticker") {
-        // Only a name from the built-in list; never a path from the page.
-        const std::wstring name = ToWide(msg["name"].asString());
-        const auto names = StickerNames();
-        if (valid && std::find(names.begin(), names.end(), name) != names.end())
-            SetLayerImage(i, StickerPath(name));
-        return;
-    }
-
     if (cmd == "widget") {
         // The kiosk timer, the one built-in layer that is drawn, not a picture.
         if (!valid || msg["name"].asString() != "timer") return;
@@ -924,7 +909,7 @@ void App::OnUiMessage(const std::string& json) {
             l.height = bar.cy;
             l.rotation = 0;
             // Always its usual place, close to the top-left corner: where the
-            // layer's picture or sticker sat says nothing about the timer.
+            // layer's picture sat says nothing about the timer.
             l.anchorH = ANCHOR_LEFT;
             l.anchorV = ANCHOR_TOP;
             l.offsetX = kTimerDefaultOffset;
@@ -1133,8 +1118,8 @@ void App::OnUiMessage(const std::string& json) {
 
 void App::BrowseImage(int index) {
     wchar_t file[MAX_PATH * 4] = {0};
-    // A built-in sticker is not a path the file dialog could start from.
-    if (!IsStickerPath(layers_[index].image))
+    // The built-in timer is not a path the file dialog could start from.
+    if (!IsTimerImage(layers_[index].image))
         wcsncpy_s(file, layers_[index].image.c_str(), _TRUNCATE);
 
     OPENFILENAMEW ofn{};
@@ -1157,36 +1142,11 @@ void App::BrowseImage(int index) {
 void App::SetLayerImage(int index, const std::wstring& image) {
     Layer& l = layers_[index];
     const bool hadPicture = !l.image.empty();
-    // Still where the previous sticker goes by default (not moved since)?
-    // Then the new one may take its own usual place too.
-    // (A timer still at its own usual place counts the same way.)
-    double prevX = 0, prevY = 0;
-    const bool atStickerPlace =
-        (StickerDefaultPlace(l.image, prevX, prevY) &&
-         l.anchorH == ANCHOR_LEFT && l.anchorV == ANCHOR_BOTTOM &&
-         std::fabs(l.offsetX - prevX) < 0.05 && std::fabs(l.offsetY - prevY) < 0.05) ||
-        (IsTimerImage(l.image) && l.anchorH == ANCHOR_LEFT && l.anchorV == ANCHOR_TOP &&
-         std::fabs(l.offsetX - kTimerDefaultOffset) < 0.05 &&
-         std::fabs(l.offsetY - kTimerDefaultOffset) < 0.05);
     l.image = image;
 
     // Fit the box to the new image's aspect ratio, keeping the current width.
     int iw = 0, ih = 0;
-    const int stickerWidth = StickerDefaultWidth(image);
-    if (stickerWidth && ImagePixelSize(l.image, iw, ih) && iw > 0) {
-        // A built-in sticker comes at its own size, in proportion; on a layer
-        // that had no picture yet it also takes its usual place, the
-        // bottom-left corner just above the taskbar.
-        l.width = stickerWidth;
-        l.height = std::max(16, (int)std::lround((double)stickerWidth * ih / iw));
-        double offX = 0, offY = 0;
-        if ((!hadPicture || atStickerPlace) && StickerDefaultPlace(image, offX, offY)) {
-            l.anchorH = ANCHOR_LEFT;
-            l.anchorV = ANCHOR_BOTTOM;
-            l.offsetX = offX;
-            l.offsetY = offY;
-        }
-    } else if (ImagePixelSize(l.image, iw, ih) && iw > 0) {
+    if (ImagePixelSize(l.image, iw, ih) && iw > 0) {
         if (l.lockAspect)
             l.height = std::max(16, (int)std::lround((double)l.width * ih / iw));
         // A layer that never had a picture starts life at the image's own size,
