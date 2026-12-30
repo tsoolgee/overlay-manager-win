@@ -144,6 +144,6 @@ cmake --build build --config Release
 
 ## רישיון
 
-MIT — ראו [LICENSE](LICENSE).
+PCL v1.1 (קרדיט בולט, בלי מכירה ללא אישור) — ראו [LICENSE](LICENSE).
 
 </div>
